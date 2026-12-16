@@ -162,6 +162,28 @@ test('guard: 현재 브랜치가 보호 브랜치면 리프스펙 없는 푸시�
   assert.equal(pre(dir, 'git push'), null);
 });
 
+test('Codex에서 PR 머지와 검색은 통과하고 Claude는 머지 승인을 요청한다', () => {
+  const dir = makeRepo();
+  const codex = { HARNESS_PLATFORM: 'codex' };
+  const merge = 'gh pr merge 12 --squash';
+  assert.equal(pre(dir, merge, codex), null);
+  assert.equal(pre(dir, 'git grep "gh pr merge"', codex), null);
+  assert.equal(pre(dir, merge).hookSpecificOutput.permissionDecision, 'ask');
+});
+
+test('Codex에서 PR 머지가 함께 있어도 다른 차단과 레포 설정이 우선한다', () => {
+  const dir = makeRepo();
+  const codex = { HARNESS_PLATFORM: 'codex' };
+  const merge = 'gh pr merge 12';
+  for (const other of ['npm publish', 'gh release create v1', 'git push origin main', 'git push --force origin topic']) {
+    assert.equal(pre(dir, merge + ' && ' + other, codex).hookSpecificOutput.permissionDecision, 'deny', other);
+  }
+  for (const rule of ['ask', 'deny']) {
+    const configured = makeRepo({ guard: { [rule]: ['pr merge'] } });
+    assert.equal(pre(configured, merge, codex).hookSpecificOutput.permissionDecision, 'deny', rule);
+  }
+});
+
 test('Codex 모드는 ask 를 deny 로', () => {
   const dir = makeRepo();
   const out = pre(dir, 'git reset --hard', { HARNESS_PLATFORM: 'codex' });
