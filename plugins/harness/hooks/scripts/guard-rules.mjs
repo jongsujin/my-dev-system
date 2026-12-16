@@ -175,7 +175,7 @@ const ASK = [
   },
   { re: /\bdropDatabase\s*\(|\.drop\s*\(\s*\)|\bDROP\s+(?:TABLE|DATABASE|SCHEMA)\b|\bTRUNCATE\s+(?:TABLE\s+)?\w/i, reason: '데이터를 지우는 DB 명령입니다.' },
   { re: /\b(?:curl|wget)\b[^|;&]*\|\s*(?:sudo\s+)?(?:ba|z)?sh\b/, reason: '내려받은 스크립트를 바로 실행합니다.' },
-  { re: /\bnpm\s+publish\b|\bgh\s+pr\s+merge\b|\bgh\s+release\s+create\b/, reason: '외부에 공개·병합하는 명령입니다.' },
+  { re: /\bnpm\s+publish\b|\bgh\s+release\s+create\b/, reason: '외부에 공개하는 명령입니다.' },
 ];
 
 /** 보호 브랜치로의 직접 푸시, 또는 전체 푸시(--all/--mirror)인지. 해당하면 이유 문자열. */
@@ -215,15 +215,21 @@ export function checkCommand(command, guard = { protectedBranches: ['main', 'mas
   const gits = gitCommands(cmd);
   for (const r of ASK) if (r.git ? gits.some(r.git) : r.re.test(cmd)) return { decision: 'ask', reason: r.reason };
 
+  // 복합 명령의 다른 위험과 레포 설정을 모두 검사한 뒤에만 대화 승인에 맡긴다.
+  if (/\bgh\s+pr\s+merge\b/.test(cmd)) {
+    return { decision: 'ask', rule: 'pr-merge', reason: 'PR을 병합합니다.' };
+  }
+
   return { decision: 'allow' };
 }
 
 /**
  * 플랫폼이 지원하는 결정으로 바꾼다. Codex PreToolUse 는 'ask' 를 지원하지 않으므로
- * 실행을 막고, 사용자에게 직접 실행할지 물어보라고 안내한다.
+ * PR 머지는 에이전트가 대화에서 승인을 확인하고 나머지 확인 대상은 차단한다.
  */
 export function toPlatformVerdict(verdict, platform) {
   if (platform === 'codex' && verdict.decision === 'ask') {
+    if (verdict.rule === 'pr-merge') return { decision: 'allow' };
     return { decision: 'deny', reason: `확인이 필요한 명령이라 실행하지 않았습니다 (${verdict.reason}). 사용자에게 이 명령을 직접 실행할지 물어보세요.` };
   }
   return verdict;

@@ -30,6 +30,30 @@ codex plugin list                                     # harness@my-harness  inst
 
 플러그인은 스킬 다섯 개와 훅 세 개(세션 시작, Bash 실행 전, 응답 완료 전)를 설치한다. Codex는 새 훅을 처음 실행하기 전에 신뢰 여부를 묻는다. 승인하면 `~/.codex/config.toml`의 `[hooks.state]`에 해시가 기록되고, 플러그인 파일이 바뀌면 다시 묻는다. 업데이트 뒤 승인 요청이 뜨면 CLI의 `/hooks` 또는 앱 설정의 Hooks에서 변경된 훅을 검토하고 승인한다.
 
+### 다른 개발 환경에서 업데이트하기
+
+GitHub에서 `my-harness`를 등록한 각 환경에서 사용 중인 도구의 명령만 실행한다. 로컬 경로로 등록했다면 마켓플레이스 갱신 단계 대신 그 경로의 저장소를 최신 `main`으로 갱신한다.
+
+**Codex**
+
+```bash
+codex plugin marketplace upgrade my-harness
+codex plugin add harness@my-harness
+codex plugin list
+```
+
+**Claude Code**
+
+```bash
+claude plugin marketplace update my-harness
+claude plugin update harness@my-harness
+claude plugin list
+```
+
+설치 목록에서 `harness@my-harness` 버전이 0.3.2 이상인지 확인하고 도구를 재시작한다. Codex가 새 훅의 신뢰 여부를 물으면 변경 내용을 검토하고 승인한다.
+
+### Codex 스킬과 리뷰어
+
 스킬마다 `plugins/harness/skills/<이름>/agents/openai.yaml`에 Codex용 표시 이름·설명·기본 프롬프트·암묵 호출 정책을 둔다(`new-project`는 명시 호출만). Claude Code는 이 파일을 무시한다.
 
 Codex 플러그인은 서브에이전트를 설치하지 않는다. 리뷰어를 Codex 역할로 쓰려면 저장소 사본에서 변환 스크립트를 실행한다.
@@ -46,7 +70,8 @@ Claude Code와 달라지는 점:
 
 | 항목 | Codex 동작 |
 | --- | --- |
-| 확인 요청(`ask`) | Codex 훅은 확인 요청을 지원하지 않는다. 확인이 필요한 명령은 실행하지 않고, 사용자에게 직접 실행할지 묻도록 안내한다. |
+| PR 머지 | Codex에서는 에이전트가 대화에서 해당 PR의 머지 승인을 확인한 뒤 `gh pr merge`를 실행한다. 훅은 대화 내용을 검증하지 않는다. 레포의 `guard.deny`와 `guard.ask`는 계속 우선한다. |
+| 그 밖의 확인 요청(`ask`) | Codex 훅은 확인 요청을 지원하지 않아 실행을 막고 사용자에게 직접 실행할지 묻도록 안내한다. |
 | 파일 편집 직후 검사 | 실행되지 않는다. Codex의 편집 도구 입력 형식이 달라서다. 응답 완료 전 검사가 대신 확인한다. |
 | 리뷰어 | `harness_reviewer_security` 같은 역할 이름으로 하위 에이전트를 만든다. |
 
